@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>통신 상태</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #ffffff;
+      color: #1a1a1a;
+      font-family: 'Noto Sans KR', sans-serif;
+      font-size: 14px;
+    }
+
+    body {
+      padding: 1.5rem;
+      overflow-y: auto;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .back-btn {
+      background: none;
+      border: none;
+      color: #666;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 0.5rem;
+    }
+
+    h1 {
+      font-size: 16px;
+      font-weight: 600;
+      flex: 1;
+    }
+
+    /* 상단 상태 */
+    .status-bar {
+      display: flex;
+      gap: 2rem;
+      margin-bottom: 2rem;
+      padding: 1rem;
+      background: #f5f5f5;
+      border-radius: 4px;
+    }
+
+    .status-item {
+      text-align: center;
+    }
+
+    .status-value {
+      font-size: 24px;
+      font-weight: 600;
+      color: #1a1a1a;
+      margin-bottom: 0.3rem;
+    }
+
+    .status-label {
+      font-size: 12px;
+      color: #666;
+    }
+
+    /* 그래프 */
+    .chart-container {
+      margin-bottom: 2rem;
+      padding: 1rem;
+      background: #f5f5f5;
+      border-radius: 4px;
+    }
+
+    .chart-label {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+    }
+
+    canvas {
+      width: 100%;
+      height: 150px;
+      display: block;
+      background: white;
+      border-radius: 2px;
+    }
+
+    /* 정보 테이블 */
+    .info-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .info-table tr {
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .info-table td {
+      padding: 0.8rem;
+    }
+
+    .info-label {
+      color: #666;
+      font-weight: 500;
+      width: 50%;
+    }
+
+    .info-value {
+      color: #1a1a1a;
+      font-weight: 500;
+      text-align: right;
+    }
+
+    .info-table tr:last-child {
+      border-bottom: none;
+    }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 1rem;
+      }
+
+      h1 {
+        font-size: 15px;
+      }
+
+      .status-bar {
+        gap: 1rem;
+      }
+
+      .status-value {
+        font-size: 20px;
+      }
+
+      canvas {
+        height: 120px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <button class="back-btn" onclick="history.back()">← 돌아가기</button>
+    <h1>통신 상태</h1>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-item">
+      <div class="status-value" id="currentPing">-</div>
+      <div class="status-label">현재 핑</div>
+    </div>
+    <div class="status-item">
+      <div class="status-value" id="avgPing">-</div>
+      <div class="status-label">평균 핑</div>
+    </div>
+    <div class="status-item">
+      <div class="status-value" id="minPing">-</div>
+      <div class="status-label">최소</div>
+    </div>
+    <div class="status-item">
+      <div class="status-value" id="maxPing">-</div>
+      <div class="status-label">최대</div>
+    </div>
+  </div>
+
+  <div class="chart-container">
+    <div class="chart-label">핑 추이</div>
+    <canvas id="pingChart"></canvas>
+  </div>
+
+  <table class="info-table">
+    <tr>
+      <td class="info-label">상태</td>
+      <td class="info-value" id="infoStatus">온라인</td>
+    </tr>
+    <tr>
+      <td class="info-label">가동 시간</td>
+      <td class="info-value" id="infoUptime">-</td>
+    </tr>
+    <tr>
+      <td class="info-label">총 요청</td>
+      <td class="info-value" id="infoRequests">-</td>
+    </tr>
+  </table>
+
+  <script>
+    let pingHistory = [];
+
+    async function updateData() {
+      try {
+        const start = performance.now();
+        await fetch('/api/ping?ping=0');
+        const ping = Math.round(performance.now() - start);
+
+        const data = await fetch('/api/ping?ping=' + ping, { method: 'POST' }).then(r => r.json());
+
+        if (data.ok) {
+          pingHistory = data.pingHistory || [];
+          updateDisplay(data);
+        }
+      } catch(e) {
+        console.error('Error:', e);
+      }
+    }
+
+    function updateDisplay(data) {
+      if (pingHistory.length > 0) {
+        const current = pingHistory[pingHistory.length - 1];
+        const avg = Math.round(pingHistory.reduce((a, b) => a + b) / pingHistory.length);
+        const min = Math.min(...pingHistory);
+        const max = Math.max(...pingHistory);
+
+        document.getElementById('currentPing').textContent = current + 'ms';
+        document.getElementById('avgPing').textContent = avg + 'ms';
+        document.getElementById('minPing').textContent = min + 'ms';
+        document.getElementById('maxPing').textContent = max + 'ms';
+      }
+
+      const uptime = data.uptime;
+      const hours = Math.floor(uptime / 3600);
+      const mins = Math.floor((uptime % 3600) / 60);
+      document.getElementById('infoUptime').textContent = hours + 'h ' + mins + 'm';
+      document.getElementById('infoRequests').textContent = data.requests;
+
+      drawChart();
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById('pingChart');
+      const ctx = canvas.getContext('2d');
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = canvas.offsetWidth * dpr;
+      canvas.height = canvas.offsetHeight * dpr;
+      ctx.scale(dpr, dpr);
+
+      const w = canvas.offsetWidth;
+      const h = canvas.offsetHeight;
+
+      // 배경
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, w, h);
+
+      if (pingHistory.length === 0) return;
+
+      // 그리드
+      ctx.strokeStyle = '#e0e0e0';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = (h / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // 그래프
+      ctx.strokeStyle = '#3b82f6';
+      ctx.lineWidth = 2;
+
+      const maxPing = Math.max(...pingHistory, 100);
+      const padding = 10;
+
+      ctx.beginPath();
+      for (let i = 0; i < pingHistory.length; i++) {
+        const x = (i / (pingHistory.length - 1)) * (w - 2 * padding) + padding;
+        const y = h - padding - (pingHistory[i] / maxPing) * (h - 2 * padding);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    updateData();
+    setInterval(updateData, 2000);
+    window.addEventListener('resize', drawChart);
+  </script>
+</body>
+</html>

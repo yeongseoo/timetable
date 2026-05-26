@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>덕영고 시간표</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #ffffff;
+      --bg-sub: #f5f5f5;
+      --text: #1a1a1a;
+      --text-light: #666666;
+      --border: #e0e0e0;
+      --primary: #3b82f6;
+      --changed: #ef4444;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Noto Sans KR', sans-serif;
+      overflow: hidden;
+    }
+
+    /* ===== LOADING ===== */
+    .loading-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      opacity: 1;
+      transition: opacity 0.6s ease-out;
+    }
+
+    .loading-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loading-content {
+      text-align: center;
+    }
+
+    .loading-spinner {
+      width: 40px;
+      height: 40px;
+      border: 2px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 1rem;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      font-size: 0.95rem;
+      color: var(--text-light);
+      margin-bottom: 0.5rem;
+    }
+
+    .boot-time {
+      font-size: 0.85rem;
+      color: var(--text-light);
+    }
+
+    /* ===== LAYOUT ===== */
+    #app {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+      gap: 0.5rem;
+      flex-wrap: nowrap;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .logo {
+      font-size: 1rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .school-info {
+      display: none;
+    }
+
+    .info-item {
+      display: flex;
+      gap: 0.5rem;
+      color: var(--text-light);
+      font-size: 0.85rem;
+    }
+
+    .info-value {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .week-selector {
+      display: flex;
+      gap: 0.3rem;
+    }
+
+    .week-btn {
+      padding: 0.4rem 0.8rem;
+      background: var(--bg-sub);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      color: var(--text-light);
+      transition: all 0.2s;
+    }
+
+    .week-btn:active {
+      background: #eee;
+    }
+
+    .week-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .server-status {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.75rem;
+      color: var(--text-light);
+      padding: 0 0.5rem;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+      animation: pulse 2s infinite;
+    }
+
+    .status-dot.offline {
+      background: #ef4444;
+      box-shadow: none;
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px #22c55e; }
+      50% { opacity: 0.7; box-shadow: 0 0 4px #22c55e; }
+    }
+
+    .status-text {
+      white-space: nowrap;
+    }
+
+    #pingChart {
+      width: 50px;
+      height: 16px;
+      vertical-align: middle;
+      cursor: pointer;
+      opacity: 0.8;
+      transition: opacity 0.2s;
+    }
+
+    #pingChart:hover {
+      opacity: 1;
+    }
+
+    /* ===== PING PAGE ===== */
+    #pingPage {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      overflow: auto;
+      z-index: 1000;
+      flex-direction: column;
+      padding: 2rem;
+    }
+
+    #pingPage.active {
+      display: flex;
+    }
+
+    @media (max-width: 768px) {
+      #pingPage {
+        padding: 1rem;
+      }
+    }
+
+    .ping-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 2px solid var(--primary);
+    }
+
+    .ping-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .ping-chart-large {
+      width: 100%;
+      height: 350px;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-sub);
+      margin-bottom: 2rem;
+    }
+
+    .ping-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .stat-card {
+      padding: 1rem;
+      background: var(--bg-sub);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--text-light);
+      margin-bottom: 0.5rem;
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .stat-value.good { color: #10b981; }
+    .stat-value.warning { color: #f59e0b; }
+    .stat-value.bad { color: #ef4444; }
+
+    /* ===== MAIN ===== */
+    .main-container {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+      flex-direction: column;
+    }
+
+    .sidebar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 280px;
+      height: 100%;
+      background: var(--bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 100;
+      transform: translateX(-100%);
+      transition: transform 0.3s ease;
+    }
+
+    .sidebar.active {
+      transform: translateX(0);
+    }
+
+    .sidebar-overlay {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      z-index: 99;
+    }
+
+    .sidebar-overlay.active {
+      display: block;
+    }
+
+    .sidebar-header {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .search-box {
+      width: 100%;
+      padding: 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 0.9rem;
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+
+    .search-box:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .teacher-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0;
+    }
+
+    .teacher-item {
+      padding: 0.9rem 1rem;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      font-size: 0.9rem;
+      border-left: 3px solid transparent;
+    }
+
+    .teacher-item:active {
+      background: var(--bg-sub);
+    }
+
+    .teacher-item.active {
+      background: #e3f2fd;
+      border-left-color: var(--primary);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-light);
+      text-align: center;
+      gap: 0.5rem;
+    }
+
+    .empty-icon { font-size: 2rem; opacity: 0.3; }
+    .empty-text { font-size: 0.9rem; }
+
+    /* ===== CONTENT ===== */
+    .content {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      background: var(--bg);
+      overflow: hidden;
+      width: 100%;
+      min-height: 0;
+    }
+
+    .menu-btn {
+      width: 36px;
+      height: 36px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      padding: 0;
+    }
+
+    .back-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: var(--text-light);
+      padding: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      transition: color 0.2s;
+    }
+
+    .back-btn:active {
+      color: var(--text);
+    }
+
+    .welcome-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 1.5rem;
+      padding: 1rem;
+    }
+
+    .search-screen {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .search-header {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .search-header h2 {
+      font-size: 1.1rem;
+      margin-bottom: 0.7rem;
+      font-weight: 700;
+    }
+
+    .teacher-grid {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      max-height: 100%;
+    }
+
+    .teacher-item {
+      padding: 0.75rem 1rem;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      border-radius: 0;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.7rem;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+
+    .teacher-item:active {
+      background: #e3f2fd;
+      border-color: var(--primary);
+    }
+
+    .teacher-item.active {
+      background: #e3f2fd;
+      border-color: var(--primary);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1rem;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .welcome-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .welcome-subtitle {
+      font-size: 0.95rem;
+      color: var(--text-light);
+    }
+
+    .load-btn {
+      padding: 0.8rem 2rem;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      width: 100%;
+      max-width: 300px;
+    }
+
+    .load-btn:active {
+      background: #2563eb;
+    }
+
+    .load-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* ===== TIMETABLE ===== */
+    .tt-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tt-header {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .tt-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .tt-info h2 {
+      font-size: 1.1rem;
+      margin-bottom: 0.1rem;
+      font-weight: 700;
+    }
+
+    .tt-meta {
+      font-size: 0.8rem;
+      color: var(--text-light);
+    }
+
+    .tt-update {
+      margin-left: auto;
+      text-align: right;
+      font-size: 0.75rem;
+      color: var(--text-light);
+    }
+
+    .tt-body {
+      flex: 1;
+      overflow: auto;
+      padding: 1rem;
+    }
+
+    .legend {
+      display: flex;
+      gap: 0.8rem;
+      margin-bottom: 1rem;
+      padding: 0.7rem;
+      background: var(--bg-sub);
+      border-radius: 4px;
+      font-size: 0.85rem;
+      border-left: 3px solid var(--changed);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--changed);
+      border-radius: 2px;
+    }
+
+    /* ===== TABLE ===== */
+    .tt-wrap {
+      overflow-x: auto;
+    }
+
+    table.tt {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      font-size: 0.8rem;
+    }
+
+    table.tt th {
+      background: var(--bg-sub);
+      padding: 0.6rem 0.4rem;
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.75rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-light);
+    }
+
+    table.tt td {
+      padding: 0;
+      border: 1px solid var(--border);
+      vertical-align: top;
+      min-width: 90px;
+    }
+
+    table.tt td:first-child {
+      background: var(--bg-sub);
+      font-weight: 600;
+      text-align: center;
+      width: 45px;
+      font-size: 0.8rem;
+      color: var(--text-light);
+    }
+
+    .cell {
+      padding: 0.6rem 0.4rem;
+      min-height: 60px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: var(--bg);
+      text-align: center;
+      transition: background 0.2s;
+    }
+
+    .cell:active {
+      background: var(--bg-sub);
+    }
+
+    .cell.rep {
+      background: #fef2f2;
+    }
+
+    .cell.rep:active {
+      background: #fee2e2;
+    }
+
+    .csubj {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .cell.rep .csubj {
+      color: var(--changed);
+      font-weight: 700;
+    }
+
+    .ccls {
+      font-size: 0.7rem;
+      color: var(--text-light);
+      margin-top: 0.2rem;
+    }
+
+    .cempty {
+      font-size: 1rem;
+      color: var(--border);
+      line-height: 60px;
+    }
+
+    .no-class {
+      text-align: center;
+      padding: 2rem 1rem;
+      color: var(--text-light);
+      font-size: 0.9rem;
+    }
+
+    /* ===== SCROLLBAR ===== */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #ddd;
+      border-radius: 2px;
+    }
+
+    /* ===== DESKTOP ===== */
+    @media (min-width: 769px) {
+      .main-container {
+        flex-direction: row;
+      }
+
+      .search-screen {
+        display: flex;
+        flex: 3;
+        border-right: 1px solid var(--border);
+        position: relative;
+        height: 100%;
+      }
+
+      .teacher-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+        padding: 0;
+        max-height: 100%;
+      }
+
+      .search-header {
+        padding: 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .teacher-item {
+        border: none;
+        border-bottom: 1px solid var(--border);
+        border-radius: 0;
+        background: transparent;
+        padding: 0.6rem 0.8rem;
+        gap: 0.5rem;
+        flex-direction: row;
+        text-align: left;
+        font-size: 0.8rem;
+        justify-content: flex-start;
+        align-items: center;
+      }
+
+      .teacher-item:active {
+        background: var(--bg-sub);
+      }
+
+      .teacher-item.active {
+        background: #e3f2fd;
+        border-left-color: var(--primary);
+        color: var(--primary);
+        font-weight: 600;
+      }
+
+      .avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 4px;
+        font-size: 0.75rem;
+      }
+
+      .back-btn {
+        display: none;
+      }
+
+      .school-info {
+        display: flex;
+      }
+
+      .main-container {
+        flex: 1;
+        display: flex;
+        overflow: hidden;
+        background: var(--border);
+      }
+
+      .content {
+        flex: 7;
+        width: auto;
+        display: flex;
+      }
+
+      .tt-header {
+        padding: 1.5rem;
+        gap: 1rem;
+      }
+
+      .tt-body {
+        padding: 1.5rem;
+      }
+
+      table.tt {
+        font-size: 0.9rem;
+      }
+
+      table.tt th {
+        padding: 0.8rem 0.6rem;
+        font-size: 0.85rem;
+      }
+
+      table.tt td:first-child {
+        width: 50px;
+        font-size: 0.9rem;
+      }
+
+      .cell {
+        padding: 0.8rem 0.6rem;
+        min-height: 70px;
+      }
+
+      .csubj {
+        font-size: 0.9rem;
+      }
+
+      .ccls {
+        font-size: 0.8rem;
+        margin-top: 0.3rem;
+      }
+
+      .cempty {
+        font-size: 1.2rem;
+        line-height: 70px;
+      }
+
+      .week-btn {
+        padding: 0.6rem 1.2rem;
+        font-size: 0.9rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="loading-screen" id="loadingScreen">
+    <div class="loading-content">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">초기화 중...</div>
+      <div class="boot-time">부팅: <span id="bootTime">0ms</span></div>
+    </div>
+  </div>
+
+  <div id="app">
+    <header>
+      <div class="header-left">
+        <button class="back-btn" id="backBtn" onclick="backToSearch()" style="display: none;">← 돌아가기</button>
+        <div class="logo">시간표</div>
+        <div class="server-status" onclick="location.href='/ping'" style="cursor: pointer;">
+          <span class="status-dot" id="statusDot"></span>
+          <span class="status-text" id="statusText">연결 중...</span>
+          <canvas id="pingChart" width="50" height="16"></canvas>
+        </div>
+      </div>
+      <div class="week-selector">
+        <button class="week-btn active" id="wBtn0" onclick="switchWeek(0)">이번주</button>
+        <button class="week-btn" id="wBtn1" onclick="switchWeek(1)">다음주</button>
+      </div>
+    </header>
+
+    <div class="main-container" id="mainContainer">
+      <div class="search-screen" id="searchScreen" style="display: none;">
+        <div class="search-header">
+          <h2>선생님 선택</h2>
+          <input type="text" class="search-box" id="searchInput" placeholder="이름 검색..." oninput="filterTeachers()">
+        </div>
+        <div class="teacher-grid" id="teacherList">
+          <div class="empty-state">
+            <div class="empty-text">없음</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="content" id="content">
+        <div class="welcome-screen" id="welcome">
+          <h1 class="welcome-title">덕영고등학교</h1>
+          <p class="welcome-subtitle">선생님 시간표</p>
+          <button class="load-btn" id="loadBtn" onclick="loadAll()">시간표 불러오기</button>
+        </div>
+
+        <div class="tt-container" id="ttContainer" style="display: none;">
+          <div class="tt-header">
+            <div class="tt-avatar" id="ttAvatar">-</div>
+            <div class="tt-info">
+              <h2 id="ttName">-</h2>
+              <div class="tt-meta" id="ttMeta">-</div>
+            </div>
+            <div class="tt-update">
+              <div style="font-size:0.7rem">업데이트</div>
+              <div id="updateDate" style="font-weight: 500; font-size: 0.75rem;">-</div>
+            </div>
+          </div>
+          <div class="tt-body">
+            <div id="ttContent"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="pingPage">
+        <div class="ping-header">
+          <button class="back-btn" onclick="closePingPage()" style="display: flex;">← 돌아가기</button>
+          <div class="ping-title">통신 상태</div>
+        </div>
+
+        <canvas id="pingChartLarge" class="ping-chart-large"></canvas>
+
+        <div class="ping-stats">
+          <div class="stat-card">
+            <div class="stat-label">현재 핑</div>
+            <div class="stat-value" id="statCurrent">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">평균 핑</div>
+            <div class="stat-value" id="statAvg">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">최소 핑</div>
+            <div class="stat-value" id="statMin">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">최대 핑</div>
+            <div class="stat-value" id="statMax">-</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SCHOOL = 53316;
+    const DAYS = ['월','화','수','목','금'];
+    const AV_BG = ['#3b82f6','#8b5cf6','#10b981','#ef4444','#f59e0b'];
+
+    let S = { teachers:[], subjects:[], currentTT:null, originalTT:null, updateDate:'', schoolYear:'', sel:null, week:0, loaded:false };
+
+    function isMobile() {
+      return window.innerWidth < 769;
+    }
+
+    async function checkServerStatus() {
+      const start = performance.now();
+      try {
+        const r = await fetch('/api/timetable?school=' + SCHOOL + '&week=0', { signal: AbortSignal.timeout(3000) });
+        const ping = Math.round(performance.now() - start);
+        updateServerStatus(true, ping);
+      } catch(e) {
+        updateServerStatus(false, 0);
+      }
+    }
+
+    const pingHistory = [];
+    const MAX_PING_HISTORY = 20;
+
+    function updateServerStatus(online, ping) {
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      if (online) {
+        dot.classList.remove('offline');
+        text.textContent = '온라인 ' + ping + 'ms';
+        pingHistory.push(ping);
+        if (pingHistory.length > MAX_PING_HISTORY) {
+          pingHistory.shift();
+        }
+        drawPingChart();
+      } else {
+        dot.classList.add('offline');
+        text.textContent = '오프라인';
+      }
+    }
+
+    function drawPingChart() {
+      const canvas = document.getElementById('pingChart');
+      if (!canvas || pingHistory.length === 0) return;
+      const ctx = canvas.getContext('2d');
+
+      // 깨끗한 배경
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 꺾은선 그래프
+      if (pingHistory.length > 0) {
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+
+        const maxPing = Math.max(...pingHistory, 100);
+
+        for (let i = 0; i < pingHistory.length; i++) {
+          const x = (i / (pingHistory.length - 1)) * canvas.width;
+          const y = canvas.height - (pingHistory[i] / maxPing) * canvas.height;
+
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    function drawPingChartLarge() {
+      const canvas = document.getElementById('pingChartLarge');
+      if (!canvas || pingHistory.length === 0) return;
+      const ctx = canvas.getContext('2d');
+
+      // 배경
+      ctx.fillStyle = 'var(--bg-sub)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 그리드
+      ctx.strokeStyle = '#e0e0e0';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = (canvas.height / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+
+      // 꺾은선 그래프
+      if (pingHistory.length > 0) {
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        const maxPing = Math.max(...pingHistory, 100);
+        const padding = 20;
+
+        for (let i = 0; i < pingHistory.length; i++) {
+          const x = (i / (pingHistory.length - 1)) * (canvas.width - 2 * padding) + padding;
+          const y = canvas.height - padding - (pingHistory[i] / maxPing) * (canvas.height - 2 * padding);
+
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // 점 표시
+        ctx.fillStyle = '#3b82f6';
+        for (let i = 0; i < pingHistory.length; i++) {
+          const x = (i / (pingHistory.length - 1)) * (canvas.width - 2 * padding) + padding;
+          const y = canvas.height - padding - (pingHistory[i] / maxPing) * (canvas.height - 2 * padding);
+          ctx.beginPath();
+          ctx.arc(x, y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 통계 업데이트
+      updatePingStats();
+    }
+
+    function updatePingStats() {
+      if (pingHistory.length === 0) return;
+      const current = pingHistory[pingHistory.length - 1];
+      const avg = Math.round(pingHistory.reduce((a, b) => a + b) / pingHistory.length);
+      const min = Math.min(...pingHistory);
+      const max = Math.max(...pingHistory);
+
+      document.getElementById('statCurrent').textContent = current + 'ms';
+      document.getElementById('statAvg').textContent = avg + 'ms';
+      document.getElementById('statMin').textContent = min + 'ms';
+      document.getElementById('statMax').textContent = max + 'ms';
+
+      // 상태에 따른 색상
+      const avgEl = document.getElementById('statAvg');
+      avgEl.className = 'stat-value ' + (avg < 50 ? 'good' : avg < 100 ? 'warning' : 'bad');
+    }
+
+    function openPingPage() {
+      document.getElementById('pingPage').classList.add('active');
+      drawPingChartLarge();
+    }
+
+    function closePingPage() {
+      document.getElementById('pingPage').classList.remove('active');
+    }
+
+    const startTime = performance.now();
+
+    function setBootTime() {
+      const elapsed = Math.round(performance.now() - startTime);
+      document.getElementById('bootTime').textContent = elapsed + 'ms';
+    }
+
+    setTimeout(setBootTime, 100);
+    setTimeout(() => {
+      const screen = document.getElementById('loadingScreen');
+      screen.classList.add('hidden');
+      setTimeout(() => {
+        screen.style.display = 'none';
+        loadAll();
+      }, 600);
+    }, 1200);
+
+    // 초기 상태 확인
+    checkServerStatus();
+    // 5초마다 상태 확인
+    setInterval(checkServerStatus, 5000);
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('active');
+      document.getElementById('overlay').classList.toggle('active');
+    }
+
+    async function fetchTimetable(week) {
+      const r = await fetch(`/api/timetable?school=${SCHOOL}&week=${week}`);
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error);
+      return d;
+    }
+
+    async function loadAll() {
+      const btn = document.getElementById('loadBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const d = await fetchTimetable(S.week);
+        applyData(d);
+        document.getElementById('welcome').style.display = 'none';
+        document.getElementById('searchScreen').style.display = 'flex';
+        document.getElementById('content').style.display = isMobile() ? 'none' : 'flex';
+        buildTeacherList();
+      } catch(e) {
+        alert('오류: ' + e.message);
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function applyData(d) {
+      S.teachers = d.teachers;
+      S.subjects = d.subjects;
+      S.currentTT = d.currentTT;
+      S.originalTT = d.originalTT;
+      S.updateDate = d.updateDate;
+      S.schoolYear = d.schoolYear;
+      S.loaded = true;
+    }
+
+    async function switchWeek(w) {
+      S.week = w;
+      document.getElementById('wBtn0').className = 'week-btn' + (w===0 ? ' active' : '');
+      document.getElementById('wBtn1').className = 'week-btn' + (w===1 ? ' active' : '');
+      if (!S.loaded) return;
+      try {
+        const d = await fetchTimetable(w);
+        applyData(d);
+        if (isMobile()) {
+          if (S.sel) renderTeacher(S.sel);
+        } else {
+          buildTeacherList();
+          if (S.sel) renderTeacher(S.sel);
+        }
+      } catch(e) {
+        alert('오류: ' + e.message);
+      }
+    }
+
+    function buildTeacherList() {
+      const q = document.getElementById('searchInput').value.trim();
+      const list = S.teachers.map((t,i)=>({name:t,idx:i})).filter(t=>t.name&&t.name.trim()&&(!q||t.name.includes(q)));
+      const el = document.getElementById('teacherList');
+      if (!list.length){
+        el.innerHTML='<div class="empty-state"><div class="empty-text">없음</div></div>';
+        return;
+      }
+      el.innerHTML = list.map(t=>{
+        const ci = t.idx % 5;
+        return `<div class="teacher-item${S.sel===t.name?' active':''}" onclick="selectTeacher('${t.name}')">
+          <div class="avatar" style="background:${AV_BG[ci]}">${t.name[0]}</div>
+          <span>${t.name}</span>
+        </div>`;
+      }).join('');
+    }
+
+    function filterTeachers(){
+      buildTeacherList();
+      const gridEl = document.getElementById('teacherList');
+      if (gridEl) gridEl.scrollTop = 0;
+    }
+
+    function selectTeacher(name){
+      S.sel = name;
+      document.querySelectorAll('.teacher-item').forEach(el=>el.classList.toggle('active', el.textContent.includes(name)));
+      renderTeacher(name);
+      document.getElementById('ttContainer').style.display = 'flex';
+      if (isMobile()) {
+        document.getElementById('searchScreen').style.display = 'none';
+        document.getElementById('content').style.display = 'flex';
+        document.getElementById('backBtn').style.display = 'flex';
+      }
+    }
+
+    function backToSearch() {
+      if (isMobile()) {
+        document.getElementById('content').style.display = 'none';
+        document.getElementById('searchScreen').style.display = 'flex';
+        document.getElementById('backBtn').style.display = 'none';
+        S.sel = null;
+        buildTeacherList();
+      }
+    }
+
+    function renderTeacher(name) {
+      const tidx = S.teachers.indexOf(name);
+      if (tidx===-1) return;
+
+      const sch = {};
+      for (let d=1;d<=5;d++) sch[d]={};
+
+      for (let g=1;g<S.currentTT.length;g++){
+        const gd=S.currentTT[g]; if(!gd) continue;
+        for (let c=1;c<gd.length;c++){
+          const cd=gd[c]; if(!cd) continue;
+          const oc=S.originalTT?.[g]?.[c];
+          const nd=cd[0]||5;
+          for (let d=1;d<=Math.min(nd,5);d++){
+            const dd=cd[d]; if(!dd) continue;
+            const np=dd[0]||0;
+            for (let p=1;p<=np;p++){
+              const cur=dd[p]||0; if(!cur) continue;
+              if(cur%100!==tidx) continue;
+              const sidx=Math.floor(cur/1000);
+              const orig=oc?.[d]?.[p]||0;
+              if(!sch[d][p]) sch[d][p]=[];
+              sch[d][p].push({grade:g,cls:c,subj:S.subjects[sidx]||'?',rep:orig!==cur});
+            }
+          }
+        }
+      }
+
+      for (let g=1;g<S.originalTT.length;g++){
+        const gd=S.originalTT[g]; if(!gd) continue;
+        for (let c=1;c<gd.length;c++){
+          const cd=gd[c]; if(!cd) continue;
+          const cc=S.currentTT?.[g]?.[c];
+          const nd=cd[0]||5;
+          for (let d=1;d<=Math.min(nd,5);d++){
+            const dd=cd[d]; if(!dd) continue;
+            const np=dd[0]||0;
+            for (let p=1;p<=np;p++){
+              const orig=dd[p]||0; if(!orig) continue;
+              if(orig%100!==tidx) continue;
+              const cur=cc?.[d]?.[p]||0;
+              if(cur!==0) continue;
+              const sidx=Math.floor(orig/1000);
+              if(!sch[d][p]) sch[d][p]=[];
+              sch[d][p].push({grade:g,cls:c,subj:S.subjects[sidx]||'?',rep:true});
+            }
+          }
+        }
+      }
+
+      let hasAny=false;
+      for(let d=1;d<=5;d++) for(let p=1;p<=8;p++) if(sch[d][p]) hasAny=true;
+
+      const ci=tidx%5;
+      const wk=S.week===0?'이번 주':'다음 주';
+
+      let tableHtml='';
+      if(!hasAny){
+        tableHtml='<div class="no-class">이번 주 수업이 없습니다</div>';
+      } else {
+        const hd=DAYS.map((d,i)=>`<th>${d}</th>`).join('');
+        const rows=[];
+        for(let p=1;p<=8;p++){
+          let hr=false; for(let d=1;d<=5;d++) if(sch[d][p]) hr=true;
+          if(!hr&&p>7) continue;
+          const cols=[];
+          for(let d=1;d<=5;d++){
+            const entries=sch[d][p];
+            if(!entries||!entries.length){ cols.push('<td><div class="cempty">·</div></td>'); continue; }
+            if(entries.length===1){
+              const e=entries[0];
+              cols.push(`<td><div class="cell${e.rep?' rep':''}"><div class="csubj">${e.subj}</div><div class="ccls">${e.grade}-${e.cls}</div></div></td>`);
+            } else {
+              const inner=entries.map(e=>`<div class="cell${e.rep?' rep':''}" style="min-height:auto;padding:0.4rem;margin-bottom:0.2rem"><div class="csubj" style="font-size:0.7rem">${e.subj}</div><div class="ccls">${e.grade}-${e.cls}</div></div>`).join('');
+              cols.push(`<td style="padding:0.3rem">${inner}</td>`);
+            }
+          }
+          rows.push(`<tr><td>${p}</td>${cols.join('')}</tr>`);
+        }
+        tableHtml=`<div class="legend"><div class="legend-item"><div class="legend-dot"></div>변경됨</div></div><div class="tt-wrap"><table class="tt"><thead><tr><th>교</th>${hd}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+      }
+
+      document.getElementById('ttAvatar').style.background = AV_BG[ci];
+      document.getElementById('ttAvatar').textContent = name[0];
+      document.getElementById('ttName').textContent = name;
+      document.getElementById('ttMeta').textContent = wk;
+      document.getElementById('updateDate').textContent = S.updateDate;
+      document.getElementById('ttContent').innerHTML = tableHtml;
+    }
+  </script>
+</body>
+</html>
