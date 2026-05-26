@@ -1,37 +1,34 @@
-# 덕영고 선생님 시간표
+# 덕영고 시간표
 
-컴시간알리미 데이터를 이용한 덕영고등학교 선생님 시간표 조회 웹사이트입니다.
+## 개요
+덕영고등학교 교사별 시간표 조회 웹앱
 
-## 실행 방법
+## 기능
+- 교사별 시간표 검색 및 표시
+- 시간표 변경 사항 실시간 표시 (빨간색)
+- 통신 상태 모니터링
+- 모바일/PC 반응형 디자인
 
-### 1. Node.js 설치
-https://nodejs.org 에서 LTS 버전 다운로드 후 설치
+## 기술 스택
+- Node.js + Express
+- HTML/CSS/JavaScript
+- comci.net API 연동
 
-### 2. 패키지 설치
-```
+## 배포
+- GitHub: https://github.com/yeongseoo/timetable
+- Replit: https://replit.com
+
+## 설치 및 실행
+
+```bash
 npm install
-```
-
-### 3. 서버 실행
-```
 npm start
 ```
 
-### 4. 브라우저에서 접속
-```
-http://localhost:3000
-```
+서버는 `http://localhost:3000`에서 실행됩니다.
 
-## 구조
-```
-timetable/
-├── server.js        ← 백엔드 프록시 서버 (컴시간 API 중계)
-├── package.json
-└── public/
-    └── index.html   ← 프론트엔드 웹페이지
-```
+## 환경 변수
+- `PORT`: 포트 번호 (기본값: 3000)
 
-## 학교코드
-덕영고등학교: **53316**
-
-다른 학교로 바꾸려면 `public/index.html` 첫 줄의 `SCHOOL_CODE`를 변경하세요.
+## 라이선스
+MIT
