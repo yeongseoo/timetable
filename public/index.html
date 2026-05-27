@@ -534,6 +534,14 @@
       color: var(--text-light);
     }
 
+    .welcome-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      width: 100%;
+      align-items: center;
+    }
+
     .load-btn {
       padding: 0.8rem 2rem;
       background: var(--primary);
@@ -545,6 +553,9 @@
       cursor: pointer;
       width: 100%;
       max-width: 300px;
+      text-decoration: none;
+      display: inline-block;
+      text-align: center;
     }
 
     .load-btn:active {
@@ -912,8 +923,11 @@
       <div class="content" id="content">
         <div class="welcome-screen" id="welcome">
           <h1 class="welcome-title">덕영고등학교</h1>
-          <p class="welcome-subtitle">선생님 시간표</p>
-          <button class="load-btn" id="loadBtn" onclick="loadAll()">시간표 불러오기</button>
+          <p class="welcome-subtitle">시간표</p>
+          <div class="welcome-buttons">
+            <button class="load-btn" id="loadBtn" onclick="loadAll()">선생님 시간표</button>
+            <a href="/student.html" class="load-btn">학생 시간표</a>
+          </div>
         </div>
 
         <div class="tt-container" id="ttContainer" style="display: none;">
@@ -1125,7 +1139,10 @@
       screen.classList.add('hidden');
       setTimeout(() => {
         screen.style.display = 'none';
-        loadAll();
+        // 버튼 화면 표시
+        document.getElementById('content').style.display = 'flex';
+        document.getElementById('welcome').style.display = 'flex';
+        // loadAll()은 사용자가 버튼을 클릭할 때만 실행
       }, 600);
     }, 1200);
 
@@ -1154,6 +1171,7 @@
         applyData(d);
         document.getElementById('welcome').style.display = 'none';
         document.getElementById('searchScreen').style.display = 'flex';
+        document.getElementById('backBtn').style.display = 'flex';
         document.getElementById('content').style.display = isMobile() ? 'none' : 'flex';
         buildTeacherList();
       } catch(e) {
@@ -1227,13 +1245,12 @@
     }
 
     function backToSearch() {
-      if (isMobile()) {
-        document.getElementById('content').style.display = 'none';
-        document.getElementById('searchScreen').style.display = 'flex';
-        document.getElementById('backBtn').style.display = 'none';
-        S.sel = null;
-        buildTeacherList();
-      }
+      document.getElementById('searchScreen').style.display = 'none';
+      document.getElementById('content').style.display = 'flex';
+      document.getElementById('welcome').style.display = 'flex';
+      document.getElementById('ttContainer').style.display = 'none';
+      document.getElementById('backBtn').style.display = 'none';
+      S.sel = null;
     }
 
     function renderTeacher(name) {

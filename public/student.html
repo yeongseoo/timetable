@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>학생 시간표</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #ffffff;
+      color: #1a1a1a;
+      font-family: 'Noto Sans KR', sans-serif;
+      font-size: 14px;
+    }
+
+    body { padding: 1rem; }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .back-btn {
+      background: none;
+      border: none;
+      color: #666;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: none;
+    }
+
+    .back-btn:hover { color: #1a1a1a; }
+
+    h1 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .controls {
+      margin-bottom: 2rem;
+    }
+
+    .control-group {
+      margin-bottom: 1.5rem;
+    }
+
+    .control-label {
+      font-size: 12px;
+      color: #666;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+      display: block;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 0.5rem 1rem;
+      border: 1px solid #e0e0e0;
+      background: #ffffff;
+      color: #666;
+      cursor: pointer;
+      font-size: 14px;
+      font-family: 'Noto Sans KR', sans-serif;
+      border-radius: 2px;
+    }
+
+    .btn:hover {
+      background: #f5f5f5;
+    }
+
+    .btn.active {
+      background: #3b82f6;
+      color: white;
+      border-color: #3b82f6;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .timetable {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }
+
+    .timetable th {
+      background: #f5f5f5;
+      padding: 0.8rem;
+      text-align: center;
+      font-weight: 600;
+      border-bottom: 1px solid #e0e0e0;
+      font-size: 13px;
+    }
+
+    .timetable td {
+      border: 1px solid #e0e0e0;
+      padding: 0.8rem;
+      text-align: center;
+      font-size: 13px;
+      height: 60px;
+      vertical-align: middle;
+    }
+
+    .timetable .time-col {
+      background: #f5f5f5;
+      font-weight: 500;
+      width: 40px;
+    }
+
+    .cell {
+      min-height: 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .cell.empty {
+      color: #ccc;
+    }
+
+    .cell.changed {
+      background: #fef2f2;
+      color: #ef4444;
+      font-weight: 500;
+    }
+
+    .subject { font-weight: 500; }
+    .teacher { font-size: 12px; color: #666; }
+    .cell.changed .teacher { color: #ef4444; }
+
+    .message {
+      text-align: center;
+      padding: 2rem;
+      color: #666;
+    }
+
+    @media (max-width: 768px) {
+      body { padding: 0.8rem; }
+      .header { gap: 0.5rem; margin-bottom: 1.5rem; }
+      h1 { font-size: 16px; }
+      .controls { margin-bottom: 1rem; }
+      .control-group { margin-bottom: 1rem; }
+      .timetable { font-size: 12px; }
+      .timetable td { padding: 0.6rem; height: 50px; }
+      .timetable th { padding: 0.6rem; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <a href="/" class="back-btn">← 돌아가기</a>
+    <h1>학생 시간표</h1>
+  </div>
+
+  <div class="controls">
+    <div class="control-group">
+      <span class="control-label">주차 선택</span>
+      <div class="btn-group">
+        <button class="btn week-btn active" data-week="0">이번주</button>
+        <button class="btn week-btn" data-week="1">다음주</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <span class="control-label">학년 선택</span>
+      <div class="btn-group">
+        <button class="btn grade-btn" data-grade="1">1학년</button>
+        <button class="btn grade-btn" data-grade="2">2학년</button>
+        <button class="btn grade-btn" data-grade="3">3학년</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <span class="control-label">반 선택</span>
+      <div class="btn-group" id="classGroup">
+        <button class="btn class-btn" data-class="1" disabled>1반</button>
+        <button class="btn class-btn" data-class="2" disabled>2반</button>
+        <button class="btn class-btn" data-class="3" disabled>3반</button>
+        <button class="btn class-btn" data-class="4" disabled>4반</button>
+        <button class="btn class-btn" data-class="5" disabled>5반</button>
+        <button class="btn class-btn" data-class="6" disabled>6반</button>
+        <button class="btn class-btn" data-class="7" disabled>7반</button>
+        <button class="btn class-btn" data-class="8" disabled>8반</button>
+        <button class="btn class-btn" data-class="9" disabled>9반</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="content"></div>
+
+  <script>
+    let currentWeek = 0;
+    let selectedGrade = null;
+    let selectedClass = null;
+    let timetableData = null;
+
+    const days = ['월', '화', '수', '목', '금'];
+    const periods = [1, 2, 3, 4, 5, 6, 7, 8];
+
+    function updateClassButtons() {
+      const classButtons = document.querySelectorAll('.class-btn');
+      if (selectedGrade) {
+        classButtons.forEach(btn => btn.disabled = false);
+      } else {
+        classButtons.forEach(btn => btn.disabled = true);
+        document.querySelectorAll('.class-btn').forEach(btn => btn.classList.remove('active'));
+        selectedClass = null;
+      }
+    }
+
+    document.querySelectorAll('.week-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.week-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentWeek = parseInt(btn.dataset.week);
+        if (selectedGrade && selectedClass) loadTimetable();
+      });
+    });
+
+    document.querySelectorAll('.grade-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.grade-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedGrade = parseInt(btn.dataset.grade);
+        selectedClass = null;
+        updateClassButtons();
+        document.getElementById('content').innerHTML = '';
+      });
+    });
+
+    document.querySelectorAll('.class-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.class-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedClass = parseInt(btn.dataset.class);
+        loadTimetable();
+      });
+    });
+
+    async function loadTimetable() {
+      const content = document.getElementById('content');
+      content.innerHTML = '<div class="message"><div style="margin-bottom: 1rem;"><div style="width: 40px; height: 40px; border: 2px solid #e0e0e0; border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto;"></div></div>시간표 로딩 중...</div><style>@keyframes spin { to { transform: rotate(360deg); } }</style>';
+
+      try {
+        console.log(`요청: /api/student?week=${currentWeek}&grade=${selectedGrade}&class=${selectedClass}`);
+        const response = await fetch(`/api/student?week=${currentWeek}&grade=${selectedGrade}&class=${selectedClass}`);
+        const data = await response.json();
+
+        console.log('응답:', data);
+
+        if (!data.ok) {
+          content.innerHTML = `<div class="message">오류: ${data.error}</div>`;
+          return;
+        }
+
+        timetableData = {
+          ...data,
+          grade: selectedGrade,
+          classNum: selectedClass
+        };
+
+        renderTimetable();
+      } catch (e) {
+        console.error('Error:', e);
+        content.innerHTML = `<div class="message">서버 연결 오류<br><small>${e.message}</small></div>`;
+      }
+    }
+
+    function renderTimetable() {
+      if (!timetableData) return;
+
+      const { timetable, subjects, teachers } = timetableData;
+      const content = document.getElementById('content');
+
+      let html = `
+        <table class="timetable">
+          <thead>
+            <tr>
+              <th>교시</th>
+      `;
+
+      days.forEach(day => {
+        html += `<th>${day}</th>`;
+      });
+
+      html += `
+            </tr>
+          </thead>
+          <tbody>
+      `;
+
+      periods.forEach(period => {
+        html += `<tr><td class="time-col">${period}교시</td>`;
+
+        days.forEach((_, dayIdx) => {
+          const cellValue = timetable[dayIdx]?.[period - 1];
+          let cellHtml = '<td><div class="cell empty">·</div></td>';
+
+          if (cellValue && cellValue !== 0) {
+            const subjectCode = Math.floor(cellValue / 1000);
+            const teacherIdx = cellValue % 1000;
+
+            const subject = subjects[subjectCode] || '?';
+            const teacher = teachers[teacherIdx] || '';
+
+            // 기존 데이터와 비교해서 변경 여부 판단
+            const isChanged = false; // 학생 시간표는 셀 단위 변경 표시가 복잡하므로 일단 간단히 처리
+
+            cellHtml = `
+              <td>
+                <div class="cell ${isChanged ? 'changed' : ''}">
+                  <div class="subject">${subject}</div>
+                  ${teacher ? `<div class="teacher">${teacher}</div>` : ''}
+                </div>
+              </td>
+            `;
+          }
+
+          html += cellHtml;
+        });
+
+        html += '</tr>';
+      });
+
+      html += `
+          </tbody>
+        </table>
+      `;
+
+      content.innerHTML = html;
+    }
+
+    updateClassButtons();
+  </script>
+</body>
+</html>

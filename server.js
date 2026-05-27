@@ -91,93 +91,209 @@ app.get('/ping', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'ping.html'));
 });
 
+async function fetchTimetableData(schoolCode, weekNum) {
+  const stText = await getStText();
+  const codes = parseCodes(stText);
+
+  const param   = Buffer.from(`${codes.code0}_${schoolCode}_0_${weekNum + 1}`).toString('base64');
+  const dataUrl = COMCI + codes.comciganCode.slice(0, 7) + param;
+
+  const dataResp = await axios.get(dataUrl, {
+    headers: { ...HEADERS, 'Referer': COMCI + '/st' },
+    responseType: 'arraybuffer',
+    timeout: 15000
+  });
+
+  const rawText  = dataResp.data.toString('utf-8').replace(/\0/g, '');
+  const jsonLine = rawText.split('\n')[0].trim();
+  const data     = JSON.parse(jsonLine);
+
+  return { data, codes };
+}
+
+function markChanges(ttData, originalData) {
+  if (!Array.isArray(ttData)) return ttData;
+
+  return ttData.map((grade, gIdx) => {
+    if (!Array.isArray(grade)) return grade;
+
+    return grade.map((cls, cIdx) => {
+      if (!Array.isArray(cls)) return cls;
+
+      return cls.map((day, dIdx) => {
+        if (!Array.isArray(day)) return day;
+
+        return day.map((period, pIdx) => {
+          if (typeof period === 'string' && period.startsWith('>')) {
+            return parseInt(period.slice(1));
+          }
+          return period;
+        });
+      });
+    });
+  });
+}
+
 app.get('/api/timetable', async (req, res) => {
   const schoolCode = parseInt(req.query.school) || 53316;
   const weekNum    = parseInt(req.query.week)   || 0;
 
   try {
     serverStats.requests++;
-    console.log(`[요청] school=${schoolCode} week=${weekNum}`);
+    console.log(`[요청] /api/timetable school=${schoolCode} week=${weekNum}`);
 
-    const stText = await getStText();
-    console.log('[/st 응답 길이]', stText.length, '앞200자:', stText.slice(0, 200));
-
-    const codes = parseCodes(stText);
-    console.log('[파싱된 codes]', codes);
-
-    const param   = Buffer.from(`${codes.code0}_${schoolCode}_0_${weekNum + 1}`).toString('base64');
-    const dataUrl = COMCI + codes.comciganCode.slice(0, 7) + param;
-    console.log('[데이터 URL]', dataUrl);
-    console.log('[param 디코딩]', Buffer.from(param, 'base64').toString());
-
-    const dataResp = await axios.get(dataUrl, {
-      headers: { ...HEADERS, 'Referer': COMCI + '/st' },
-      responseType: 'arraybuffer',
-      timeout: 15000
-    });
-
-    const rawText  = dataResp.data.toString('utf-8').replace(/\0/g, '');
-    const jsonLine = rawText.split('\n')[0].trim();
-    const data     = JSON.parse(jsonLine);
-
-    // 변경 데이터 마크업(">숫자") 처리
-    function processData(obj) {
-      if (Array.isArray(obj)) {
-        return obj.map(item => {
-          if (typeof item === 'string' && item.startsWith('>')) {
-            return { value: parseInt(item.slice(1)), isChanged: true };
-          }
-          return processData(item);
-        });
-      } else if (typeof obj === 'object' && obj !== null) {
-        const result = {};
-        for (const key in obj) {
-          result[key] = processData(obj[key]);
-        }
-        return result;
-      }
-      return obj;
-    }
-    const processedData = processData(data);
+    const { data, codes } = await fetchTimetableData(schoolCode, weekNum);
 
     const teacherList = data['자료' + codes.code1];
     teacherList[0] = '';
     const subjectList = data['자료' + codes.code2];
     subjectList[0] = '';
 
-    // currentTT (자료147)에서 마크업(">값") 처리 및 변경 표시
     const currentTT = data['자료' + codes.code4];
     const originalTT = data['자료' + codes.code5];
 
-    function extractWithChanges(value) {
-      if (typeof value === 'string' && value.startsWith('>')) {
-        return { value: parseInt(value.slice(1)), changed: true };
+    // 구조 확인용 간단 로그
+    const checkStructure = (arr, name) => {
+      if (!Array.isArray(arr)) {
+        console.log(`[${name}] 배열 아님: ${typeof arr}`);
+        return;
       }
-      return { value: value, changed: false };
+      console.log(`[${name}] 깊이1=${arr.length}개, [0]타입=${typeof arr[0]}`);
+      if (Array.isArray(arr[0])) {
+        console.log(`[${name}] 깊이2=[0].length=${arr[0].length}, [0][0]타입=${typeof arr[0][0]}`);
+        if (Array.isArray(arr[0][0])) {
+          console.log(`[${name}] 깊이3=[0][0].length=${arr[0][0].length}, [0][0][0]타입=${typeof arr[0][0][0]}`);
+        }
+      }
+    };
+
+    checkStructure(currentTT, '원본currentTT');
+
+    const processedTT = markChanges(currentTT, originalTT);
+    checkStructure(processedTT, '처리후currentTT');
+
+    res.json({
+      ok: true,
+      schoolYear: data['학년도'],
+      updateDate: data['자료' + codes.code3],
+      teachers:   teacherList,
+      subjects:   subjectList,
+      currentTT:  processedTT,
+      originalTT: originalTT,
+    });
+
+  } catch (e) {
+    console.error('[오류]', e.message);
+    if (e.response) {
+      console.error('[HTTP 상태코드]', e.response.status);
+    }
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.get('/api/student', async (req, res) => {
+  const schoolCode = parseInt(req.query.school) || 53316;
+  const weekNum    = parseInt(req.query.week)   || 0;
+  const grade      = parseInt(req.query.grade)  || 1;
+  const classNum   = parseInt(req.query.class)  || 1;
+
+  try {
+    serverStats.requests++;
+    console.log(`[요청] /api/student school=${schoolCode} week=${weekNum} grade=${grade} class=${classNum}`);
+
+    const { data, codes } = await fetchTimetableData(schoolCode, weekNum);
+
+    const teacherList = data['자료' + codes.code1];
+    teacherList[0] = '';
+    const subjectList = data['자료' + codes.code2];
+    subjectList[0] = '';
+
+    let currentTT = data['자료' + codes.code4];
+    const originalTT = data['자료' + codes.code5];
+
+    // markChanges 먼저 적용 (">값" 마크업 처리)
+    currentTT = markChanges(currentTT, originalTT);
+
+    const gIdx = grade;
+    const cIdx = classNum;
+
+    if (!Array.isArray(currentTT)) {
+      return res.status(400).json({ ok: false, error: 'currentTT가 배열이 아님' });
     }
 
-    function markChanges(ttData, originalData) {
-      if (!Array.isArray(ttData)) return ttData;
+    if (!currentTT[gIdx] || !currentTT[gIdx][cIdx]) {
+      return res.status(400).json({ ok: false, error: `유효하지 않은 학년/반: currentTT[${gIdx}]=${typeof currentTT[gIdx]}` });
+    }
 
-      return ttData.map((grade, gIdx) => {
-        if (!Array.isArray(grade)) return grade;
+    let rawTT = currentTT[gIdx][cIdx];
 
-        return grade.map((cls, cIdx) => {
-          if (!Array.isArray(cls)) return cls;
+    // rawTT 구조 분석:
+    // - 정상 7개: [요일수=5, 메타, 월, 화, 수, 목, 금]
+    // - 월요일 공휴일 6개: [요일수=5, 월데이터, 화, 수, 목, 금]
+    // 판단 기준:
+    // - rawTT[1].length === 1 && rawTT[1][0] === 0 → 월 생략 (공휴일)
+    // - rawTT[1].length > 1 && rawTT.length === 6 → rawTT[1]이 월데이터
 
-          return cls.map((day, dIdx) => {
-            if (!Array.isArray(day)) return day;
+    let normalizedTT = [];
 
-            return day.map((period, pIdx) => {
-              // 마크업 처리
-              if (typeof period === 'string' && period.startsWith('>')) {
-                return parseInt(period.slice(1));
-              }
-              return period;
-            });
-          });
-        });
-      });
+    // 월요일 생략 판단
+    const isMondayMissing = Array.isArray(rawTT[1]) && rawTT[1].length === 1 && rawTT[1][0] === 0;
+
+    // 월요일이 rawTT[1]에 있는지 판단 (rawTT.length === 6이고 메타가 아닐 때)
+    const isMondayInFirst = rawTT.length === 6 && Array.isArray(rawTT[1]) && rawTT[1].length > 1;
+
+    // 케이스 1: 월요일 생략 (공휴일)
+    if (isMondayMissing) {
+      normalizedTT.push([]);
+      // rawTT[2:]를 화~금으로 처리
+      for (let i = 2; i < rawTT.length; i++) {
+        let dayData = rawTT[i];
+        if (Array.isArray(dayData)) {
+          if (dayData[0] === 0) {
+            normalizedTT.push([]);
+          } else {
+            normalizedTT.push(dayData.slice(1));
+          }
+        }
+      }
+    }
+    // 케이스 2: 월요일이 rawTT[1]에 있음 (정상)
+    else if (isMondayInFirst) {
+      // rawTT[1]을 월요일로 처리
+      if (rawTT[1][0] === 0) {
+        normalizedTT.push([]);
+      } else {
+        normalizedTT.push(rawTT[1].slice(1));
+      }
+      // rawTT[2:]를 화~금으로 처리
+      for (let i = 2; i < rawTT.length; i++) {
+        let dayData = rawTT[i];
+        if (Array.isArray(dayData)) {
+          if (dayData[0] === 0) {
+            normalizedTT.push([]);
+          } else {
+            normalizedTT.push(dayData.slice(1));
+          }
+        }
+      }
+    }
+    // 케이스 3: 정상 (메타가 있고 7개)
+    else {
+      for (let i = 2; i < rawTT.length; i++) {
+        let dayData = rawTT[i];
+        if (Array.isArray(dayData)) {
+          if (dayData[0] === 0) {
+            normalizedTT.push([]);
+          } else {
+            normalizedTT.push(dayData.slice(1));
+          }
+        }
+      }
+    }
+
+    // 금요일이 빠져있으면 추가
+    if (normalizedTT.length === 4) {
+      normalizedTT.push([]);
     }
 
     res.json({
@@ -186,16 +302,14 @@ app.get('/api/timetable', async (req, res) => {
       updateDate: data['자료' + codes.code3],
       teachers:   teacherList,
       subjects:   subjectList,
-      currentTT:  markChanges(currentTT, originalTT),
-      originalTT: originalTT,
+      grade:      grade,
+      classNum:   classNum,
+      timetable:  normalizedTT,
     });
 
   } catch (e) {
     console.error('[오류]', e.message);
-    if (e.response) {
-      console.error('[HTTP 상태코드]', e.response.status);
-      console.error('[응답 헤더]', e.response.headers);
-    }
+    console.error('[스택]', e.stack);
     res.status(500).json({ ok: false, error: e.message });
   }
 });
